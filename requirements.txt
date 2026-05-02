@@ -1,1 +1,5 @@
-flet==0.84.0
+flet>=0.22.0
+python-dotenv>=1.0.0
+requests>=2.31.0
+json-repair>=0.25.0
+pyperclip>=1.11.0
