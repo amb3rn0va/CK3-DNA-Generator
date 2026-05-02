@@ -15,6 +15,12 @@ from pathlib import Path
 from dotenv import load_dotenv
 import random
 
+try:
+    import pyperclip
+    CLIPBOARD_AVAILABLE = True
+except ImportError:
+    CLIPBOARD_AVAILABLE = False
+
 load_dotenv()
 OPENROUTER_KEY = os.getenv("OPENROUTER_API_KEY", "")
 
@@ -99,7 +105,7 @@ Output ONLY valid JSON (no markdown, no explanation). Use the exact keys and all
   "expression_eye_wrinkles": 0-255,
   "expression_forehead_wrinkles": 0-255
 }}
-Base your analysis on the actual person. Do NOT copy placeholder text."""
+Pay special attention to the skin tone: observe the true complexion of the face, ignoring any harsh lighting or shadow. Do NOT copy placeholder text."""
 
 try:
     from json_repair import repair_json
@@ -361,7 +367,6 @@ def build_dna_from_analysis(analysis: dict, gender: str) -> str:
         f'\t}}\n'
         f'\toverride={{\n'
         f'\t\tportrait_modifier_overrides={{\n'
-        f'\t\t\tcustom_hair={"female_hair_western_10" if gender == "female" else "male_hair_western_10"}\n'
         f'\t\t}}\n'
         f'\t}}\n'
         f'\tentity={{ 0 0 }}\n}}'
@@ -558,13 +563,26 @@ async def main(page: ft.Page):
     )
 
     async def copy_dna(e):
-        if state.dna_result:
-            try:
-                await page.set_clipboard(state.dna_result)
-                copy_status.value = "Copied!"
-            except Exception as ex:
-                copy_status.value = f"Copy failed: {ex}"
+        if not state.dna_result:
+            return
+        try:
+            # Try modern Flet clipboard first
+            await page.set_clipboard_async(state.dna_result)
+            copy_status.value = "Copied!"
             page.update()
+            return
+        except AttributeError:
+            pass
+        try:
+            # Fallback to pyperclip
+            if CLIPBOARD_AVAILABLE:
+                pyperclip.copy(state.dna_result)
+                copy_status.value = "Copied!"
+            else:
+                copy_status.value = "Copy failed (pyperclip for fallback)"
+        except Exception as ex:
+            copy_status.value = f"Copy failed: {ex}"
+        page.update()
 
     copy_btn = ft.FilledButton("Copy DNA", icon=ft.Icons.COPY,
         style=ft.ButtonStyle(bgcolor=GOLD_DIM, color=TXT,
